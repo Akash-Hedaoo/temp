@@ -11,6 +11,32 @@ void toIP(int num, char *str)
     sprintf(str, "%d.%d.%d.%d", (num >> 24) & 255, (num >> 16) & 255, (num >> 8) & 255, num & 255);
 }
 
+// NEW: network type nikalne wala function
+const char *netType(int *o)
+{
+    if (o[0] == 255 && o[1] == 255 && o[2] == 255 && o[3] == 255)
+        return "Limited Broadcast";
+    if (o[0] == 0)
+        return "Reserved (This Network)";
+    if (o[0] == 10)
+        return "Private";
+    if (o[0] == 127)
+        return "Loopback";
+    if (o[0] == 172 && o[1] >= 16 && o[1] <= 31)
+        return "Private";
+    if (o[0] == 192 && o[1] == 168)
+        return "Private";
+    if (o[0] == 169 && o[1] == 254)
+        return "Link-Local (APIPA)";
+    if (o[0] == 100 && o[1] >= 64 && o[1] <= 127)
+        return "Shared Address Space (CGNAT)";
+    if (o[0] >= 224 && o[0] <= 239)
+        return "Multicast";
+    if (o[0] >= 240)
+        return "Reserved (Experimental)";
+    return "Public";
+}
+
 int main()
 {
     int srv = socket(AF_INET, SOCK_STREAM, 0);
@@ -50,6 +76,9 @@ int main()
     while (ones < 4 && ((ip >> (31 - ones)) & 1))
         ones++;
     int len = sprintf(result, "Class      : %c\n", 'A' + ones);
+
+    // NEW: network type add karo
+    len += sprintf(result + len, "Net Type   : %s\n", netType(o));
 
     // 5. A, B, C have NID / HID, D and E do not
     if (ones <= 2)

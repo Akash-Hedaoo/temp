@@ -1,0 +1,216 @@
+1. traceroute / tracepath
+
+Packet destination tak kin-kin routers (hops) se guzra, ye batata hai.
+
+bash
+# Syntax
+traceroute [options] <host>
+tracepath  [options] <host>
+
+# Examples
+traceroute google.com
+traceroute -n google.com          # DNS lookup skip (fast output)
+traceroute -m 15 google.com       # max 15 hops
+traceroute -I google.com          # ICMP use karta hai (UDP ki jagah)
+sudo traceroute -T -p 443 google.com   # TCP SYN, port 443 (firewall bypass type cases)
+
+tracepath -n google.com           # root nahi chahiye
+tracepath -m 20 google.com        # PMTU (path MTU) bhi dikhata hai
+
+* * * matlab us hop ne reply nahi diya (firewall ya ICMP blocked).
+
+2. mtr
+
+Ping + traceroute ka combo, live updating stats ke saath.
+
+bash
+# Syntax
+mtr [options] <host>
+
+# Examples
+mtr google.com                       # interactive live view
+mtr -n google.com                    # no DNS resolve
+mtr -rwn -c 10 8.8.8.8               # report mode, 10 packets, wide, no DNS
+mtr -T -P 443 google.com             # TCP mode, port 443
+mtr -b google.com                    # hostname + IP dono
+
+Columns: Loss% (packet loss), Avg/Best/Wrst (latency), StDev (jitter). Kisi hop pe loss ho aur aage ke hops pe na ho, to usually wo router ICMP rate-limit kar raha hai, real problem nahi.
+
+3. iftop
+
+Interface pe live bandwidth usage, connection-wise (network ka top).
+
+bash
+# Syntax
+sudo iftop [options]
+
+# Examples
+sudo iftop                           # default interface
+sudo iftop -i eth0                   # specific interface
+sudo iftop -n -N                     # hostnames + port names resolve mat karo
+sudo iftop -P                        # ports bhi dikhao
+sudo iftop -f "port 443"             # BPF filter
+sudo iftop -B                        # bits ki jagah bytes
+
+Andar ke keys: n (DNS toggle), p (ports toggle), s/d (source/dest hide), t (display mode), q (quit).
+
+4. netstat
+
+Open ports, connections, routing table. Note: ye deprecated hai, modern replacement ss hai (same flags mostly).
+
+bash
+# Syntax
+netstat [options]
+
+# Examples
+netstat -tulnp                       # listening TCP/UDP ports + process
+netstat -an                          # saare connections, numeric
+netstat -tn | grep ESTABLISHED       # active TCP connections
+netstat -r                           # routing table
+netstat -i                           # interface stats
+netstat -s                           # protocol-wise statistics
+netstat -tlnp | grep :3000           # kaun sa process port 3000 pe baitha hai
+
+# Modern equivalent
+ss -tulnp
+
+Flags: -t TCP, -u UDP, -l listening, -n numeric, -p PID/program, -a all.
+
+5. tcpdump
+
+Packet sniffer, raw packets terminal me dekh sakte ho.
+
+bash
+# Syntax
+sudo tcpdump [options] [filter expression]
+
+# Examples
+sudo tcpdump -i eth0                         # eth0 pe sab kuch
+sudo tcpdump -i any -nn                      # saare interfaces, no DNS/port resolve
+sudo tcpdump -nn host 192.168.1.10           # specific host
+sudo tcpdump -nn port 53                     # DNS traffic
+sudo tcpdump -nn udp port 5000               # UDP port 5000
+sudo tcpdump -nn src 10.0.0.5 and dst port 80
+sudo tcpdump -c 20 -i eth0                   # sirf 20 packets
+sudo tcpdump -i eth0 -w capture.pcap         # file me save (Wireshark me khol sakte ho)
+tcpdump -r capture.pcap                      # file se padho
+sudo tcpdump -A -nn port 80                  # payload ASCII me
+sudo tcpdump -X -nn icmp                     # hex + ASCII
+sudo tcpdump -nn 'tcp[tcpflags] & tcp-syn != 0'   # sirf SYN packets
+
+Filters combine karne ke liye and, or, not use karo.
+
+6. ssh
+
+Remote machine pe secure login, aur tunneling.
+
+bash
+# Syntax
+ssh [options] [user@]host [command]
+
+# Examples
+ssh user@192.168.1.10
+ssh -p 2222 user@host                        # custom port
+ssh -i ~/.ssh/mykey.pem user@host            # private key ke saath
+ssh user@host "ls -la /var/log"              # remote pe ek command chalao
+ssh -v user@host                             # verbose (debugging)
+
+# Key setup
+ssh-keygen -t ed25519 -C "akash@laptop"
+ssh-copy-id user@host                        # public key server pe daal do
+
+# Tunneling
+ssh -L 8080:localhost:80 user@host           # local port forward
+ssh -R 9000:localhost:3000 user@host         # remote port forward
+ssh -D 1080 user@host                        # SOCKS proxy
+ssh -N -f -L 5432:localhost:5432 user@host   # background tunnel (no shell)
+ssh -J jumpuser@jumphost user@target         # jump host ke through
+
+# File copy
+scp file.txt user@host:/home/user/
+scp -r folder/ user@host:/tmp/
+
+~/.ssh/config me shortcut bana lo:
+
+Host myserver
+    HostName 192.168.1.10
+    User akash
+    Port 2222
+    IdentityFile ~/.ssh/mykey
+
+Phir bas ssh myserver.
+
+7. nmap
+
+Network/port scanner. Sirf apne ya authorized networks pe scan karna, bina permission ke scan illegal ho sakta hai.
+
+bash
+# Syntax
+nmap [scan type] [options] <target>
+
+# Examples
+nmap 192.168.1.10                    # top 1000 ports
+nmap -p 22,80,443 192.168.1.10       # specific ports
+nmap -p- 192.168.1.10                # saare 65535 ports
+nmap -sn 192.168.1.0/24              # ping scan: LAN me kaun kaun alive hai
+nmap -sS 192.168.1.10                # SYN (stealth) scan, root chahiye
+nmap -sU -p 53,123 192.168.1.10      # UDP scan
+nmap -sV 192.168.1.10                # service version detection
+nmap -O 192.168.1.10                 # OS detection
+nmap -A 192.168.1.10                 # aggressive: OS + version + scripts + traceroute
+nmap -Pn 192.168.1.10                # host-discovery skip (ping block ho tab)
+nmap -T4 -F 192.168.1.10             # fast scan
+nmap --script vuln 192.168.1.10      # NSE vulnerability scripts
+nmap -oN result.txt 192.168.1.10     # output file me save
+8. iptables / nftables
+
+Linux firewall. Galat rule se apna SSH bhi block kar sakte ho, remote server pe dhyan se.
+
+iptables
+bash
+# Syntax
+iptables [-t table] <-A|-I|-D> <chain> [match options] -j <TARGET>
+# Chains: INPUT, OUTPUT, FORWARD | Targets: ACCEPT, DROP, REJECT, LOG
+
+# Examples
+sudo iptables -L -n -v --line-numbers           # rules dekho
+sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT      # SSH allow
+sudo iptables -A INPUT -p tcp --dport 80 -j ACCEPT      # HTTP allow
+sudo iptables -A INPUT -s 10.0.0.5 -j DROP              # ek IP block
+sudo iptables -A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
+sudo iptables -I INPUT 1 -i lo -j ACCEPT                # position 1 pe insert
+sudo iptables -D INPUT 3                                # rule number 3 delete
+sudo iptables -P INPUT DROP                             # default policy: DROP (pehle SSH allow kar lo!)
+sudo iptables -F                                        # saare rules flush
+
+# NAT example
+sudo iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+
+# Save / restore
+sudo iptables-save > rules.v4
+sudo iptables-restore < rules.v4
+nftables (iptables ka modern replacement)
+bash
+# Syntax
+nft <add|list|delete|flush> <object> ...
+
+# Examples
+sudo nft list ruleset
+
+# Table + chain banao
+sudo nft add table inet filter
+sudo nft add chain inet filter input '{ type filter hook input priority 0; policy drop; }'
+
+# Rules
+sudo nft add rule inet filter input iif lo accept
+sudo nft add rule inet filter input ct state established,related accept
+sudo nft add rule inet filter input tcp dport 22 accept
+sudo nft add rule inet filter input tcp dport { 80, 443 } accept
+sudo nft add rule inet filter input ip saddr 10.0.0.5 drop
+
+# Rule delete (handle number se)
+sudo nft -a list ruleset              # handle dekho
+sudo nft delete rule inet filter input handle 7
+
+# Save
+sudo nft list ruleset > /etc/nftables.conf
