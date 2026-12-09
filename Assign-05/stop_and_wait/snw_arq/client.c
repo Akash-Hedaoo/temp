@@ -100,14 +100,14 @@ int main() {
             p.prop_time = curr_time + tp;
             send(client_socket, &p, sizeof(p), 0);
 
-            // Ab ACK receive karo (kyunki server dusri baar mein pakka bhejega)
+            //recieve as the server will send ack 2nd time
             ack a;
             recv(client_socket, &a, sizeof(a), 0);
             printf("Packet ack recieved at t = %d\n", curr_time + a.rtt);
             curr_time += a.rtt;
 
         } else {
-            // Case 1: Packet not lost
+            //packet not lost
             ack a;
             recv(client_socket, &a, sizeof(a), 0);
             printf("Packet ack recieved at t = %d\n", curr_time + a.rtt);

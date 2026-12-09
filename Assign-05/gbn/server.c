@@ -6,10 +6,11 @@
 
 int main()
 {
-    int window_size, no_of_packets, nth_lost;
-    int packet_no, ack_no;
+    int window_size, no_of_packets, nth_lost, tt, tp;
+    int packet_no, ack_no, currtime;
     int expected_packet = 1;
-    int count = 0; // Counts 1, 2, ..., nth_lost for expected packets
+    int count = 0;
+    int cfg[5], data[2];
 
     int server_socket = socket(AF_INET, SOCK_STREAM, 0);
 
@@ -40,33 +41,43 @@ int main()
         return 1;
     }
 
-    // Receive parameters
-    recv(client_socket, &window_size, sizeof(window_size), MSG_WAITALL);
-    recv(client_socket, &no_of_packets, sizeof(no_of_packets), MSG_WAITALL);
-    recv(client_socket, &nth_lost, sizeof(nth_lost), MSG_WAITALL);
+    recv(client_socket, cfg, sizeof(cfg), MSG_WAITALL);
+    window_size = cfg[0];
+    no_of_packets = cfg[1];
+    nth_lost = cfg[2];
+    tt = cfg[3];
+    tp = cfg[4];
 
-    printf("Window = %d, Packets = %d, Lost every = %d\n\n",
-           window_size, no_of_packets, nth_lost);
+    printf("Window = %d, Packets = %d, Lost every = %d, TT=%d TP=%d\n\n",
+           window_size, no_of_packets, nth_lost, tt, tp);
 
     while (expected_packet <= no_of_packets)
     {
-        if (recv(client_socket, &packet_no, sizeof(packet_no), MSG_WAITALL) != sizeof(packet_no))
+        if (recv(client_socket, data, sizeof(data), MSG_WAITALL) != sizeof(data))
             break;
+
+        packet_no = data[0];
+        currtime = data[1];
+
+        printf("\nReceived at %d\n", currtime);
 
         ack_no = -1;
 
         if (packet_no == expected_packet)
         {
-            count++; // 1st, 2nd, 3rd in-order arrival
+            count++;
 
             if (nth_lost != 0 && count == nth_lost)
             {
                 printf("Packet %d simulated as lost\n", packet_no);
-                count = 0; // Reset so the next 3rd in-order arrival (3 -> 4 -> 5) is lost!
+                count = 0;
             }
             else
             {
                 printf("Packet %d accepted, sending ACK\n", packet_no);
+                printf("  TT : %d -> %d\n", currtime, currtime + tt);
+                currtime += tt;
+                printf("  TP : %d -> %d\n", currtime, currtime + tp);
                 ack_no = packet_no;
                 expected_packet++;
             }

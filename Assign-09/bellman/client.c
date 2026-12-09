@@ -57,7 +57,4 @@ int main(){
 
     printf("Network topology sent successfully...\n");
 
-
-
-
 }

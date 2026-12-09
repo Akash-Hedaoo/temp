@@ -1,93 +1,68 @@
-
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 #include <sys/socket.h>
-#include <netinet/in.h>
+#include <arpa/inet.h>
 
 int main()
 {
-    int server_socket = socket(AF_INET, SOCK_STREAM, 0);
-
-    if (server_socket < 0)
-    {
-        perror("Socket creation failed");
-        return 1;
-    }
+    int srv = socket(AF_INET, SOCK_STREAM, 0);
 
     int opt = 1;
-    setsockopt(server_socket, SOL_SOCKET,
-               SO_REUSEADDR, &opt, sizeof(opt));
+    setsockopt(srv, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
 
-    struct sockaddr_in server_address;
-    memset(&server_address, 0, sizeof(server_address));
+    struct sockaddr_in a;
+    memset(&a, 0, sizeof(a));
 
-    server_address.sin_family = AF_INET;
-    server_address.sin_port = htons(8080);
-    server_address.sin_addr.s_addr = INADDR_ANY;
+    a.sin_family = AF_INET;
+    a.sin_port = htons(9000);
+    a.sin_addr.s_addr = INADDR_ANY;
 
-    if (bind(server_socket,
-             (struct sockaddr *)&server_address,
-             sizeof(server_address)) < 0)
+    bind(srv, (struct sockaddr *)&a, sizeof(a));
+
+    listen(srv, 3);
+
+    int c = accept(srv, NULL, NULL);
+
+    int cfg[3];
+    int tt, tp, n;
+
+    recv(c, cfg, sizeof(cfg), MSG_WAITALL);
+
+    tt = cfg[0];
+    tp = cfg[1];
+    n = cfg[2];
+
+    printf("Receiver ready: TT=%d TP=%d N=%d\n\n", tt, tp, n);
+
+    int cnt = 0, currtime;
+    int data[2];
+    int packet_no;
+
+    while (cnt < n)
     {
-        perror("Bind failed");
-        close(server_socket);
-        return 1;
+        recv(c, data, sizeof(data), MSG_WAITALL);
+
+        packet_no = data[0];
+        currtime = data[1];
+
+        printf("\nReceived at %d\n", currtime);
+        printf("Sending ACK\n");
+        printf("Packet %d\n", packet_no);
+
+        printf("  TT : %d -> %d\n", currtime, currtime + tt);
+        currtime += tt;
+
+        printf("  TP : %d -> %d\n\n", currtime, currtime + tp);
+        currtime += tp;
+
+        send(c, &packet_no, sizeof(packet_no), 0);
+
+        cnt++;
     }
 
-    listen(server_socket, 3);
-
-    printf("Waiting for client...\n");
-
-    int client_socket = accept(server_socket, NULL, NULL);
-
-    if (client_socket < 0)
-    {
-        perror("Accept failed");
-        close(server_socket);
-        return 1;
-    }
-
-    int window_size, no_of_packets;
-
-    if (recv(client_socket, &window_size,
-             sizeof(int), MSG_WAITALL) != sizeof(int) ||
-        recv(client_socket, &no_of_packets,
-             sizeof(int), MSG_WAITALL) != sizeof(int))
-    {
-        printf("Failed to receive parameters\n");
-        close(client_socket);
-        close(server_socket);
-        return 1;
-    }
-
-    if (window_size <= 0 || no_of_packets <= 0)
-    {
-        printf("Invalid parameters\n");
-        close(client_socket);
-        close(server_socket);
-        return 1;
-    }
-
-    for (int i = 1; i <= no_of_packets; i++)
-    {
-        int packet_no;
-
-        if (recv(client_socket, &packet_no,
-                 sizeof(int), MSG_WAITALL) != sizeof(int))
-        {
-            break;
-        }
-
-        printf("Packet %d received\n", packet_no);
-
-        int ack_no = packet_no;
-
-        send(client_socket, &ack_no, sizeof(int), 0);
-    }
-
-    close(client_socket);
-    close(server_socket);
+    close(c);
+    close(srv);
 
     return 0;
 }
